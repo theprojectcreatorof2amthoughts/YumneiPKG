@@ -19,3 +19,13 @@ Recommended Pages URL:
 
 The native package client must never trust an unsigned index just because it
 was fetched from GitHub Pages or another HTTPS host.
+
+## Enable GitHub Pages publishing
+
+1. Generate an Ed25519 private key offline with OpenSSL and derive its public key.
+2. Commit only the PEM public key as `keys/yumnei-repo-ed25519.pub`.
+3. Add the base64-encoded private PEM as the repository Actions secret `YUMNEI_REPO_SIGNING_KEY_B64`.
+4. Enable GitHub Pages with GitHub Actions as the source.
+5. Publish a GitHub Release (or manually run the publishing workflow after configuration).
+
+The publishing workflow checks that the secret's public key exactly matches the committed public key, builds the stable index, signs and verifies it, then publishes the `repository/` tree beneath the Pages `/repository/` path. The stable package source configuration points to that HTTPS Pages endpoint.
