@@ -1,0 +1,13 @@
+{
+  "name": "base-files",
+  "version": "2.1.0",
+  "architecture": "x86_64",
+  "description": "Yumnei base filesystem identity and configuration",
+  "dependencies": [],
+  "files": [
+    "etc/os-release",
+    "etc/motd",
+    "etc/ypt/repos.d/stable.conf",
+    "home/root/.profile"
+  ]
+}
