@@ -1,0 +1,53 @@
+name: Publish Yumnei package repository
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: yumnei-package-pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare protected signing key
+        env:
+          SIGNING_KEY_B64: ${{ secrets.YUMNEI_REPO_SIGNING_KEY_B64 }}
+        run: |
+          test -n "$SIGNING_KEY_B64" || { echo "Missing YUMNEI_REPO_SIGNING_KEY_B64 secret"; exit 1; }
+          printf '%s' "$SIGNING_KEY_B64" | base64 --decode > /tmp/yumnei-release-key.pem
+          chmod 600 /tmp/yumnei-release-key.pem
+          openssl pkey -in /tmp/yumnei-release-key.pem -pubout -out /tmp/yumnei-release-key.pub
+          test -s keys/yumnei-repo-ed25519.pub || { echo "Commit the matching public key first"; exit 1; }
+          diff -u keys/yumnei-repo-ed25519.pub /tmp/yumnei-release-key.pub
+      - name: Build and sign stable repository
+        run: |
+          python3 tools/repoctl.py build --channel stable --arch x86_64
+          python3 tools/repoctl.py sign repository/stable/x86_64/index.json --private-key /tmp/yumnei-release-key.pem
+          python3 tools/repoctl.py verify repository/stable/x86_64/index.json --public-key keys/yumnei-repo-ed25519.pub
+      - name: Stage public repository tree
+        run: |
+          mkdir -p public/repository
+          cp -a repository/. public/repository/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - name: Deploy package repository
+        id: deployment
+        uses: actions/deploy-pages@v4
