@@ -1,0 +1,43 @@
+name: YumneiPKG validation
+
+on:
+  push:
+    paths:
+      - "packages/**"
+      - "tools/**"
+      - "schemas/**"
+      - "docs/**"
+      - ".github/workflows/**"
+  pull_request:
+    paths:
+      - "packages/**"
+      - "tools/**"
+      - "schemas/**"
+      - "docs/**"
+      - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile repository tooling
+        run: python3 -m py_compile tools/repoctl.py
+      - name: Build stable repository
+        run: python3 tools/repoctl.py build --channel stable --arch x86_64
+      - name: Generate ephemeral Ed25519 test key
+        run: |
+          openssl genpkey -algorithm ED25519 -out /tmp/yumnei-test-key.pem
+          openssl pkey -in /tmp/yumnei-test-key.pem -pubout -out /tmp/yumnei-test-key.pub
+      - name: Sign and verify repository index
+        run: |
+          python3 tools/repoctl.py sign repository/stable/x86_64/index.json --private-key /tmp/yumnei-test-key.pem
+          python3 tools/repoctl.py verify repository/stable/x86_64/index.json --public-key /tmp/yumnei-test-key.pub
+      - name: Ensure package archive is present
+        run: test -s repository/stable/x86_64/packages/base-files-2.1.0.ypkg
